@@ -178,7 +178,7 @@ enum DetailsRenderer {
              at: NSPoint(x: bounds.minX + nextChipEnd + 20, y: bounds.midY - 8))
     }
 
-    static func draw(_ c: CGContext, bounds: CGRect, details d: SessionDetails?, limits l: Limits?) {
+    static func draw(_ c: CGContext, bounds: CGRect, details d: SessionDetails?, limits l: Limits?, pickable: Bool = false) {
         var x = bounds.minX + 54
         guard let d, d != SessionDetails() else {
             text("No details for this session yet", NSFont.systemFont(ofSize: 12), .init(white: 1, alpha: 0.6),
@@ -205,7 +205,7 @@ enum DetailsRenderer {
             x += min(room, ceil(max(width(label, labelFont), vx - x + width(value, valueFont))))
         }
 
-        if !d.model.isEmpty { chip(d.effort.isEmpty ? "MODEL ▾" : "MODEL · \(d.effort.uppercased()) ▾", d.modelName, maxWidth: 110) }
+        if !d.model.isEmpty { chip((d.effort.isEmpty ? "MODEL" : "MODEL · \(d.effort.uppercased())") + (pickable ? " ▾" : ""), d.modelName, maxWidth: 110) }
         if d.contextTokens > 0 {
             if let limit = l?.contextLimit {
                 chip("CONTEXT", "\(compactTokens(d.contextTokens))/\(compactTokens(limit))",

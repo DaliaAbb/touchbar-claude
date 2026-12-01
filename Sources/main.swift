@@ -348,7 +348,17 @@ final class StatusModel {
             app.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
             return
         }
+        // No session found: if the Claude desktop app is open, go there rather than opening Terminal.
+        if let desktop = NSRunningApplication.runningApplications(withBundleIdentifier: "com.anthropic.claudefordesktop").first {
+            desktop.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
+            return
+        }
         startSession()
+    }
+
+    /// Model / effort switching types into a Terminal tab, so it is only offered for sessions running there.
+    func canSwitch(_ sid: String) -> Bool {
+        Self.hostApp(of: sid)?.bundleIdentifier == "com.apple.Terminal"
     }
 
     /// The running session the bar acts on: the one it is about, else the newest.
@@ -608,7 +618,8 @@ final class MascotView: NSView {
         }
         let live = model.liveSession
         let chipEnd: CGFloat = live == nil ? DetailsRenderer.nextChipEnd : DetailsRenderer.modelChipEnd
-        if x >= 54 && x < chipEnd { picker = Picker(sessionId: live?.id) } else { model.openClaude() }
+        let pickable = live.map { model.canSwitch($0.id) } ?? true
+        if pickable && x >= 54 && x < chipEnd { picker = Picker(sessionId: live?.id) } else { model.openClaude() }
     }
 
     init(model: StatusModel, compact: Bool) {
@@ -685,7 +696,8 @@ final class MascotView: NSView {
             } else if model.liveSession == nil {
                 DetailsRenderer.drawNext(c, bounds: bounds)
             } else {
-                DetailsRenderer.draw(c, bounds: bounds, details: d, limits: l)
+                DetailsRenderer.draw(c, bounds: bounds, details: d, limits: l,
+                                     pickable: model.liveSession.map { model.canSwitch($0.id) } ?? false)
             }
         } else {
             picker = nil
@@ -795,7 +807,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NS
             guard let self, !self.steppedAside else { return }
             if self.keepShowing || (self.autoShow && m != .idle) { self.showBar() }
         }
-        model.onAlert = { [weak self] in self?.showBar() }
+        model.onAlert = { [weak self] in
+            guard let self, self.autoShow, !self.steppedAside else { return }
+            self.showBar()
+        }
         model.tick()
         showBar()
 
